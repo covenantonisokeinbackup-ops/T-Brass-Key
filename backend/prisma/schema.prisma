@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  phone         String?
+  passwordHash  String?
+  fullName      String
+  createdAt     DateTime  @default(now())
+  bookings      Booking[]
+}
+
+model Room {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String
+  priceNaira  Int
+  capacity    Int       @default(2)
+  amenities   String[]
+  images      String[]
+  videoUrl    String?
+  active      Boolean   @default(true)
+  available   Boolean   @default(true)
+  bookings      Booking[]
+  physicalRooms PhysicalRoom[]
+  createdAt   DateTime  @default(now())
+}
+
+// An actual numbered door — "Classic Room #101". A Room (above) is the
+// bookable *type*/rate; a hotel with 10 Classic Rooms has 10 PhysicalRoom
+// rows all pointing at that one Room. This is what gets a permanent,
+// printed QR code — the QR never changes even as different guests check
+// in and out of that door over time.
+model PhysicalRoom {
+  id        String    @id @default(cuid())
+  room      Room      @relation(fields: [roomId], references: [id])
+  roomId    String
+  number    String // e.g. "101" — display label, not a numeric type on purpose
+  floor     String?
+  active    Boolean   @default(true)
+  bookings  Booking[]
+  createdAt DateTime  @default(now())
+
+  @@unique([roomId, number])
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  user          User          @relation(fields: [userId], references: [id])
+  userId        String
+  room          Room          @relation(fields: [roomId], references: [id])
+  roomId        String
+  // Assigned at check-in time, once staff know which actual door the guest
+  // is in — null before then, since a booking is only for a room *type*
+  // until it's actually assigned a door.
+  physicalRoom   PhysicalRoom? @relation(fields: [physicalRoomId], references: [id])
+  physicalRoomId String?
+  checkIn       DateTime
+  checkOut      DateTime
+  guests        Int           @default(1)
+  status        BookingStatus @default(PENDING)
+  totalNaira    Int
+  specialRequest String?
+  payment       Payment?
+  orders          Order[]
+  serviceRequests ServiceRequest[]
+  createdAt     DateTime      @default(now())
+
+  @@index([roomId, checkIn, checkOut])
+  @@index([physicalRoomId])
+}
+
+enum PaymentProvider {
+  PAYSTACK
+  STRIPE
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESSFUL
+  FAILED
+  REFUNDED
+}
+
+model Payment {
+  id         String          @id @default(cuid())
+  booking    Booking         @relation(fields: [bookingId], references: [id])
+  bookingId  String          @unique
+  provider   PaymentProvider
+  reference  String          @unique
+  amountNaira Int
+  status     PaymentStatus   @default(PENDING)
+  createdAt  DateTime        @default(now())
+}
+
+model MenuItem {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  priceNaira  Int
+  category    String   // "food" | "drink" — kept as a plain string so new categories don't need a migration
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  PREPARING
+  READY
+  DELIVERED
+}
+
+// items is stored as JSON snapshot (name/price/qty at order time) rather than
+// relations to MenuItem, so a later menu price change never rewrites history
+// on past orders.
+model Order {
+  id         String      @id @default(cuid())
+  booking    Booking     @relation(fields: [bookingId], references: [id])
+  bookingId  String
+  items      Json
+  totalNaira Int
+  status     OrderStatus @default(PENDING)
+  createdAt  DateTime    @default(now())
+
+  @@index([bookingId])
+}
+
+enum ServiceRequestStatus {
+  PENDING
+  ACKNOWLEDGED
+  DONE
+}
+
+model ServiceRequest {
+  id        String               @id @default(cuid())
+  booking   Booking              @relation(fields: [bookingId], references: [id])
+  bookingId String
+  type      String // "housekeeping" | "laundry" | "taxi" | "airport_pickup" | "maintenance" | "extra_towels" | "wake_up_call"
+  note      String?
+  status    ServiceRequestStatus @default(PENDING)
+  createdAt DateTime             @default(now())
+
+  @@index([bookingId])
+}

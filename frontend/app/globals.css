@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #0b0b0c;
+  color: #f2ede4;
+}
+
+::selection {
+  background: #c9a15a;
+  color: #0b0b0c;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0b0c;
+}
+::-webkit-scrollbar-thumb {
+  background: #3a3527;
+  border-radius: 999px;
+}
+
+/* key-line: the signature scroll progress element, a brass line that
+   fills as the guest moves down the page, echoing a key sliding into a lock */
+.key-line-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  background: transparent;
+  z-index: 60;
+}
+.key-line-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #8a6a32, #e4c989);
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
